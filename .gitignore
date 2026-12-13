@@ -1,0 +1,17 @@
+.env
+**/.env
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+*.db
+instance/
+backend/app/ml/artifacts/*
+!backend/app/ml/artifacts/.gitkeep
+data/*
+!data/.gitkeep
+.ipynb_checkpoints/

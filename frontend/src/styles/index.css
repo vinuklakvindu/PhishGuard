@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --canvas: #fafafa;
+    --surface: #ffffff;
+    --line: #e4e4e7;
+    --muted: #71717a;
+    --ink: #18181b;
+    --subtle: #f4f4f5;
+    --primary: #18181b;
+    --primary-ink: #fafafa;
+    --link: #2563eb;
+    --low: #16a34a;
+    --medium: #d97706;
+    --high: #dc2626;
+    color-scheme: light;
+  }
+  .dark {
+    --canvas: #09090b;
+    --surface: #18181b;
+    --line: #27272a;
+    --muted: #a1a1aa;
+    --ink: #fafafa;
+    --subtle: #27272a;
+    --primary: #fafafa;
+    --primary-ink: #18181b;
+    /* Lighter blue: #2563eb is below AA contrast on the dark background. */
+    --link: #60a5fa;
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-canvas font-sans text-sm text-ink antialiased;
+  }
+  h1 {
+    @apply text-xl font-semibold tracking-tight;
+  }
+  h2 {
+    @apply text-base font-semibold;
+  }
+  :focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-card border border-line bg-surface;
+  }
+  .field {
+    @apply w-full rounded-control border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-link;
+  }
+  .link {
+    @apply text-link underline underline-offset-4;
+  }
+  .th {
+    @apply sticky top-0 z-10 border-b border-line bg-surface px-4 py-3 text-left text-xs font-medium text-muted;
+  }
+  .td {
+    @apply border-b border-line px-4 py-3 align-middle;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
