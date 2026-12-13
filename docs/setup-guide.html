@@ -82,7 +82,8 @@ function New-Secret { $b = New-Object byte[] 24; $rng.GetBytes($b); -join ($b | 
 <pre>cp .env.example .env
 for k in MYSQL_PASSWORD MYSQL_ROOT_PASSWORD SECRET_KEY JWT_SECRET_KEY ADMIN_PASSWORD DEMO_PASSWORD; do
   sed -i.bak "s/^$k=$/$k=$(openssl rand -hex 24)a1/" .env
-done</pre>
+done
+rm .env.bak</pre>
 <p>You may edit <code>.env</code> and choose your own passwords. Account passwords need at least 8
 characters, with a letter and a number. <code>MYSQL_PASSWORD</code> may contain only letters, numbers,
 <code>-</code> and <code>_</code>. Never commit <code>.env</code>.</p>
@@ -134,7 +135,8 @@ function New-Secret { $b = New-Object byte[] 24; $rng.GetBytes($b); -join ($b | 
 <pre>cp .env.example .env
 for k in SECRET_KEY JWT_SECRET_KEY ADMIN_PASSWORD DEMO_PASSWORD; do
   sed -i.bak "s/^$k=$/$k=$(openssl rand -hex 24)a1/" .env
-done</pre>
+done
+rm .env.bak</pre>
 <p>Create the database, train the model, add the starting data and run the API:</p>
 <pre>flask --app app db upgrade
 python -m app.ml.train
