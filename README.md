@@ -7,6 +7,8 @@ page is never opened.
 > **The bundled model is trained on synthetic data.** It lets everything run out of the box.
 > Train on a real dataset before reporting any accuracy figure (see below).
 
+**New to the project?** Follow the step-by-step [setup guide (PDF)](docs/PhishGuard-Setup-Guide.pdf).
+
 ## Quick start (Docker)
 
 ```bash

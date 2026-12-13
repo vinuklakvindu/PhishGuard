@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PhishGuard Setup Guide</title>
+<style>
+  body { font: 10.5pt/1.5 "Segoe UI", Arial, sans-serif; color: #18181b; margin: 0; }
+  h1 { font-size: 22pt; margin: 0 0 4px; }
+  h2 { font-size: 14pt; border-bottom: 1px solid #d4d4d8; padding-bottom: 4px; margin: 22px 0 10px; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 16px 0 6px; break-after: avoid; }
+  p, ul, ol { margin: 0 0 8px; }
+  a { color: #1d4ed8; }
+  pre { background: #f4f4f5; border: 1px solid #e4e4e7; border-radius: 4px; padding: 8px 10px; margin: 0 0 10px;
+        font: 8.8pt/1.45 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; }
+  code { font-family: Consolas, monospace; font-size: 9.5pt; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 12px; }
+  th, td { border: 1px solid #d4d4d8; padding: 4px 8px; text-align: left; vertical-align: top; }
+  th { background: #f4f4f5; }
+  tr { break-inside: avoid; }
+  .note { border-left: 3px solid #d97706; background: #fffbeb; padding: 6px 10px; margin: 0 0 10px; break-inside: avoid; }
+  .sub { color: #52525b; }
+</style>
+</head>
+<body>
+
+<h1>PhishGuard: Setup Guide</h1>
+<p class="sub">From an empty computer to a running application. Repository:
+<a href="https://github.com/vinuklakvindu/PhishGuard">github.com/vinuklakvindu/PhishGuard</a></p>
+
+<p>PhishGuard checks whether a link looks like phishing and explains why. It has a React frontend,
+a Flask API, a scikit-learn model and a MySQL database. There are two ways to run it.</p>
+<table>
+  <tr><th>Route</th><th>Use it for</th><th>You need</th><th>Address</th></tr>
+  <tr><td>A. Docker (recommended)</td><td>Running and demonstrating the whole system with MySQL</td><td>Git, Docker Desktop</td><td>http://localhost:8080</td></tr>
+  <tr><td>B. Without Docker</td><td>Changing the code, running tests and notebooks</td><td>Git, Python, Node.js</td><td>http://localhost:5173</td></tr>
+</table>
+<p>Commands are for Windows PowerShell. macOS and Linux differences are given where they exist.</p>
+
+<h2>1. Install the tools</h2>
+<table>
+  <tr><th>Tool</th><th>Version</th><th>Windows install command</th><th>Route</th></tr>
+  <tr><td>Git</td><td>any recent</td><td><code>winget install -e --id Git.Git</code></td><td>A, B</td></tr>
+  <tr><td>Docker Desktop</td><td>with Compose v2</td><td><code>winget install -e --id Docker.DockerDesktop</code></td><td>A</td></tr>
+  <tr><td>Python</td><td>3.11 or newer</td><td><code>winget install -e --id Python.Python.3.12</code></td><td>B</td></tr>
+  <tr><td>Node.js</td><td>20.19 or newer</td><td><code>winget install -e --id OpenJS.NodeJS.LTS</code></td><td>B</td></tr>
+</table>
+<p>Docker Desktop needs WSL 2. If it asks for it, run <code>wsl --install</code> in an administrator
+terminal and restart the computer. On macOS or Linux, install the same tools with your package manager.</p>
+<p>Open a <b>new</b> terminal after installing, then check the versions:</p>
+<pre>git --version
+docker --version
+docker compose version
+py --version          # macOS/Linux: python3 --version
+node --version
+npm --version</pre>
+
+<h2>2. Get the code</h2>
+<pre>git clone https://github.com/vinuklakvindu/PhishGuard.git
+cd PhishGuard</pre>
+<p>Project layout:</p>
+<pre>backend/         Flask API, ML code, migrations, tests
+frontend/        React + TypeScript application
+ml-notebooks/    dataset preparation and model comparison
+data/            your training CSV files (not committed)
+docs/            this guide
+docker-compose.yml</pre>
+
+<h2>3. Route A: run with Docker</h2>
+<h3>3.1 Start Docker Desktop</h3>
+<p>Open Docker Desktop and wait until it reports that the engine is running.</p>
+
+<h3>3.2 Create the settings file with random secrets</h3>
+<p>Run this once, in the <code>PhishGuard</code> folder. It copies <code>.env.example</code> to <code>.env</code>
+and fills every blank password and secret.</p>
+<pre>Copy-Item .env.example .env
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+function New-Secret { $b = New-Object byte[] 24; $rng.GetBytes($b); -join ($b | ForEach-Object { $_.ToString('x2') }) }
+(Get-Content .env) | ForEach-Object {
+  if ($_ -match '^(MYSQL_PASSWORD|MYSQL_ROOT_PASSWORD|SECRET_KEY|JWT_SECRET_KEY|ADMIN_PASSWORD|DEMO_PASSWORD)=$') { "$_$(New-Secret)a1" } else { $_ }
+} | Set-Content .env -Encoding ascii</pre>
+<p>macOS or Linux:</p>
+<pre>cp .env.example .env
+for k in MYSQL_PASSWORD MYSQL_ROOT_PASSWORD SECRET_KEY JWT_SECRET_KEY ADMIN_PASSWORD DEMO_PASSWORD; do
+  sed -i.bak "s/^$k=$/$k=$(openssl rand -hex 24)a1/" .env
+done</pre>
+<p>You may edit <code>.env</code> and choose your own passwords. Account passwords need at least 8
+characters, with a letter and a number. <code>MYSQL_PASSWORD</code> may contain only letters, numbers,
+<code>-</code> and <code>_</code>. Never commit <code>.env</code>.</p>
+
+<h3>3.3 Build and start</h3>
+<pre>docker compose up --build -d
+docker compose ps</pre>
+<p>The first build takes several minutes. On first start the system creates the database tables, trains a
+model on sample data, and creates the admin account, a demo account and the lessons.</p>
+
+<h3>3.4 Open and sign in</h3>
+<p>Go to <a href="http://localhost:8080">http://localhost:8080</a>. Sign in with <code>DEMO_EMAIL</code> and
+<code>DEMO_PASSWORD</code>, or with the <code>ADMIN_</code> pair for the administration pages. To see them:</p>
+<pre>Select-String -Path .env -Pattern '^(ADMIN|DEMO)_'      # macOS/Linux: grep -E '^(ADMIN|DEMO)_' .env</pre>
+<p>To check the system, scan <code>http://93.184.216.34/secure-login/account-update</code>. It should be rated
+High risk. Private addresses such as <code>http://192.168.1.1</code> are rejected on purpose.</p>
+
+<h3>3.5 Everyday Docker commands</h3>
+<table>
+  <tr><th>Task</th><th>Command</th></tr>
+  <tr><td>Start</td><td><code>docker compose up -d</code></td></tr>
+  <tr><td>Rebuild after code changes</td><td><code>docker compose up --build -d</code></td></tr>
+  <tr><td>Show status</td><td><code>docker compose ps</code></td></tr>
+  <tr><td>Follow the API log</td><td><code>docker compose logs -f backend</code></td></tr>
+  <tr><td>Retrain on the sample data</td><td><code>docker compose exec backend python -m app.ml.train --out /data/model</code><br><code>docker compose restart backend</code></td></tr>
+  <tr><td>Stop, keeping data</td><td><code>docker compose down</code></td></tr>
+  <tr><td>Stop and <b>delete all data</b></td><td><code>docker compose down -v</code></td></tr>
+</table>
+
+<h2>4. Route B: run without Docker</h2>
+<p>This route uses a local SQLite file, so MySQL is not needed. Use two terminals.</p>
+
+<h3>4.1 Backend (terminal 1)</h3>
+<pre>cd backend
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1          # macOS/Linux: python3 -m venv .venv; source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements-dev.txt</pre>
+<p>If PowerShell refuses to run the activation script, run
+<code>Set-ExecutionPolicy -Scope Process RemoteSigned</code> and try again.</p>
+<p>Create <code>backend\.env</code>:</p>
+<pre>Copy-Item .env.example .env
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+function New-Secret { $b = New-Object byte[] 24; $rng.GetBytes($b); -join ($b | ForEach-Object { $_.ToString('x2') }) }
+(Get-Content .env) | ForEach-Object {
+  if ($_ -match '^(SECRET_KEY|JWT_SECRET_KEY|ADMIN_PASSWORD|DEMO_PASSWORD)=$') { "$_$(New-Secret)a1" } else { $_ }
+} | Set-Content .env -Encoding ascii</pre>
+<p>macOS or Linux:</p>
+<pre>cp .env.example .env
+for k in SECRET_KEY JWT_SECRET_KEY ADMIN_PASSWORD DEMO_PASSWORD; do
+  sed -i.bak "s/^$k=$/$k=$(openssl rand -hex 24)a1/" .env
+done</pre>
+<p>Create the database, train the model, add the starting data and run the API:</p>
+<pre>flask --app app db upgrade
+python -m app.ml.train
+flask --app app seed
+flask --app app run                   # API on http://localhost:5000</pre>
+<p>The first command may warn that no model exists yet. The second command creates it.</p>
+
+<h3>4.2 Frontend (terminal 2)</h3>
+<pre>cd frontend
+npm ci
+npm run dev                           # http://localhost:5173</pre>
+<p>Open <a href="http://localhost:5173">http://localhost:5173</a> and sign in with the values from
+<code>backend\.env</code>. Press <code>Ctrl+C</code> in each terminal to stop.</p>
+
+<h3>4.3 Optional: use a local MySQL 8 server</h3>
+<p>Create the database once in the MySQL shell, using your own password:</p>
+<pre>CREATE DATABASE phishguard CHARACTER SET utf8mb4;
+CREATE USER 'phishguard'@'localhost' IDENTIFIED BY 'your_password';
+GRANT ALL PRIVILEGES ON phishguard.* TO 'phishguard'@'localhost';</pre>
+<p>Add this line to <code>backend\.env</code>, then repeat <code>db upgrade</code> and <code>seed</code>:</p>
+<pre>DATABASE_URL=mysql+pymysql://phishguard:your_password@localhost:3306/phishguard?charset=utf8mb4</pre>
+
+<h2>5. Project commands</h2>
+<h3>Backend (in <code>backend</code>, with the virtual environment active)</h3>
+<table>
+  <tr><th>Task</th><th>Command</th></tr>
+  <tr><td>Run the API</td><td><code>flask --app app run</code> (add <code>--debug</code> to reload on changes)</td></tr>
+  <tr><td>List API routes</td><td><code>flask --app app routes</code></td></tr>
+  <tr><td>Apply database migrations</td><td><code>flask --app app db upgrade</code></td></tr>
+  <tr><td>Create a migration after model changes</td><td><code>flask --app app db migrate -m "describe change"</code></td></tr>
+  <tr><td>Add starting data</td><td><code>flask --app app seed</code></td></tr>
+  <tr><td>Run tests with coverage</td><td><code>pytest --cov=app/ml --cov=app/services --cov-report=term-missing</code></td></tr>
+  <tr><td>Lint and check formatting</td><td><code>ruff check app tests</code><br><code>black --check app tests</code></td></tr>
+  <tr><td>Format the code</td><td><code>black app tests</code></td></tr>
+  <tr><td>Train the model</td><td><code>python -m app.ml.train</code></td></tr>
+</table>
+
+<h3>Frontend (in <code>frontend</code>)</h3>
+<table>
+  <tr><th>Task</th><th>Command</th></tr>
+  <tr><td>Development server</td><td><code>npm run dev</code></td></tr>
+  <tr><td>Tests</td><td><code>npm test</code></td></tr>
+  <tr><td>Lint</td><td><code>npm run lint</code></td></tr>
+  <tr><td>Format</td><td><code>npm run format</code></td></tr>
+  <tr><td>Type check and production build</td><td><code>npm run build</code></td></tr>
+  <tr><td>Preview the build</td><td><code>npm run preview</code></td></tr>
+</table>
+<p>The build may warn that some chunks are larger than 500 kB. It still succeeds.</p>
+
+<h3>Notebooks (with the backend virtual environment active)</h3>
+<pre>cd ..\ml-notebooks
+jupyter lab</pre>
+
+<h2>6. Train on a real dataset</h2>
+<div class="note">The model that comes with the project is trained on <b>synthetic</b> data. Do not report its
+scores as real detection performance.</div>
+<ol>
+  <li>Download verified phishing URLs from <a href="https://phishtank.org">PhishTank</a> or
+      <a href="https://openphish.com">OpenPhish</a>, and the top-sites list from
+      <a href="https://tranco-list.eu">Tranco</a>. Check each source's terms of use.</li>
+  <li>Make a text file of full legitimate URLs with paths, one per line. Without it the model can learn that
+      any path means phishing.</li>
+  <li>Put the files in <code>data</code>, then in <code>backend</code> run:
+<pre>python -m app.ml.build_dataset --phishing ..\data\verified_online.csv --tranco ..\data\tranco.csv --legit-urls ..\data\legit_urls.txt --out ..\data\real_urls.csv
+python -m app.ml.train --data ..\data\real_urls.csv
+# add --whois to look up domain ages (slow)</pre></li>
+  <li>Restart the API.</li>
+</ol>
+<p>With Docker, after step 3's first command has created <code>data\real_urls.csv</code>:</p>
+<pre>docker compose exec backend python -m app.ml.train --data /data/datasets/real_urls.csv --out /data/model
+docker compose restart backend</pre>
+
+<h2>7. Settings</h2>
+<table>
+  <tr><th>Variable</th><th>Meaning</th></tr>
+  <tr><td><code>SECRET_KEY</code>, <code>JWT_SECRET_KEY</code></td><td>Signing secrets (required)</td></tr>
+  <tr><td><code>DATABASE_URL</code></td><td>Database address. SQLite if unset. Set by Docker Compose.</td></tr>
+  <tr><td><code>WEB_PORT</code></td><td>Docker web port, 8080 by default</td></tr>
+  <tr><td><code>MYSQL_PASSWORD</code>, <code>MYSQL_ROOT_PASSWORD</code></td><td>Docker database passwords</td></tr>
+  <tr><td><code>ADMIN_EMAIL</code>, <code>ADMIN_PASSWORD</code>, <code>DEMO_EMAIL</code>, <code>DEMO_PASSWORD</code></td><td>Accounts created by seeding</td></tr>
+  <tr><td><code>RISK_LOW_THRESHOLD</code>, <code>RISK_HIGH_THRESHOLD</code></td><td>Risk bands, 0.35 and 0.70</td></tr>
+  <tr><td><code>JWT_COOKIE_SECURE</code></td><td>Set to <code>true</code> when served over HTTPS</td></tr>
+</table>
+
+<h2>8. Problems and fixes</h2>
+<table>
+  <tr><th>Problem</th><th>Fix</th></tr>
+  <tr><td>"Python was not found"</td><td>Use <code>py</code> instead of <code>python</code> to create the virtual environment, or reinstall Python.</td></tr>
+  <tr><td>Docker cannot connect to the engine</td><td>Start Docker Desktop and wait until it is running.</td></tr>
+  <tr><td>"copy .env.example to .env first"</td><td>A value in <code>.env</code> is blank. Repeat step 3.2.</td></tr>
+  <tr><td>Port 8080 is in use</td><td>Set <code>WEB_PORT=8081</code> in <code>.env</code> and start again.</td></tr>
+  <tr><td>Database password rejected after editing <code>.env</code></td><td>The old password is stored in the data volume. Run <code>docker compose down -v</code> (deletes data), then start again.</td></tr>
+  <tr><td>"Set the SECRET_KEY environment variable"</td><td>Create <code>backend\.env</code> as in step 4.1.</td></tr>
+  <tr><td>"The detection model has not been trained yet"</td><td>Run <code>python -m app.ml.train</code> and restart the API.</td></tr>
+  <tr><td>Too many requests</td><td>Sign-in and scanning are rate limited. Wait one minute.</td></tr>
+</table>
+
+</body>
+</html>
